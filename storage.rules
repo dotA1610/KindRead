@@ -1,0 +1,10 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Writing photos — stored under child's folder
+    match /writingPhotos/{childId}/{photoId} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}

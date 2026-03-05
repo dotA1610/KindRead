@@ -1,0 +1,57 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── HELPER FUNCTIONS ──────────────────────────────
+
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return request.auth.uid == uid;
+    }
+
+    function isParentOf(childId) {
+      return isAuth() && 
+        exists(/databases/$(database)/documents/children/$(childId)) &&
+        get(/databases/$(database)/documents/children/$(childId)).data.parentUid == request.auth.uid;
+    }
+
+    // ── USERS COLLECTION ─────────────────────────────
+    match /users/{userId} {
+      allow read, write: if isAuth() && isOwner(userId);
+    }
+
+    // ── CHILDREN COLLECTION ──────────────────────────
+    match /children/{childId} {
+      allow read, write: if isAuth() && isParentOf(childId);
+
+      match /lessonQueue/{lessonId} {
+        allow read, write: if isAuth() && isParentOf(childId);
+      }
+
+      match /lessonHistory/{lessonId} {
+        allow read, write: if isAuth() && isParentOf(childId);
+      }
+
+      match /achievements/{achievementId} {
+        allow read, write: if isAuth() && isParentOf(childId);
+      }
+    }
+
+    // ── ACHIEVEMENTS MASTER LIST ─────────────────────
+    match /achievements/{achievementId} {
+      allow read: if isAuth();
+      allow write: if false;
+    }
+
+    // ── PAIRING CODES ────────────────────────────────
+    match /pairingCodes/{code} {
+      allow create: if true;
+      allow read: if true;
+      allow update: if isAuth();
+      allow delete: if isAuth();
+    }
+  }
+}
